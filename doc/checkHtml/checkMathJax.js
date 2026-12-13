@@ -1,14 +1,26 @@
-// load mathjax-node module or return with a warning message
+// load mathjax-full modules or return with a warning message
+var mathjax;
+var TeX;
+var SVG;
+var liteAdaptor;
+var RegisterHTMLHandler;
 try {
-  var mj=require("mathjax-node");
+  mathjax = require("mathjax-full/js/mathjax.js").mathjax;
+  TeX = require("mathjax-full/js/input/tex.js").TeX;
+  SVG = require("mathjax-full/js/output/svg.js").SVG;
+  liteAdaptor = require("mathjax-full/js/adaptors/liteAdaptor.js").liteAdaptor;
+  RegisterHTMLHandler = require("mathjax-full/js/handlers/html.js").RegisterHTMLHandler;
+  require("mathjax-full/js/input/tex/ams/AmsConfiguration.js");
+  require("mathjax-full/js/input/tex/newcommand/NewcommandConfiguration.js");
+  require("mathjax-full/js/input/tex/boldsymbol/BoldsymbolConfiguration.js");
 }
 catch(ex) {
-  console.log("Warning: Skipping MathJax check. nodejs module mathjax-node not found in NODE_PATH.");
+  console.log("Warning: Skipping MathJax check. nodejs module mathjax-full not found in NODE_PATH.");
   process.exitCode=0;
   return;
 }
 
-console.log("MathJax checking using nodejs module mathjax-node of files:");
+console.log("MathJax checking using nodejs module mathjax-full of files:");
 for(var i in process.argv) {
   if(i==0 || i==1)
     continue;
@@ -19,51 +31,37 @@ for(var i in process.argv) {
 var fs=require('fs');
 
 // configuration
-
 var inlineMath=[['\\(','\\)']];
 var displayMath=[['\\[','\\]']];
+var macroDefinitions = [
+  '\\newcommand{\\dd}{\\mathrm{d}}',
+  '\\newcommand{\\vM}{\\boldsymbol{M}}',
+  '\\newcommand{\\vK}{\\boldsymbol{K}}',
+  '\\newcommand{\\vD}{\\boldsymbol{D}}',
+  '\\newcommand{\\vW}{\\boldsymbol{W}}',
+  '\\newcommand{\\vV}{\\boldsymbol{V}}',
+  '\\newcommand{\\vJ}{\\boldsymbol{J}}',
+  '\\newcommand{\\vF}{\\boldsymbol{F}}',
+  '\\newcommand{\\vq}{\\boldsymbol{q}}',
+  '\\newcommand{\\vu}{\\boldsymbol{u}}',
+  '\\newcommand{\\vx}{\\boldsymbol{x}}',
+  '\\newcommand{\\vg}{\\boldsymbol{g}}',
+  '\\newcommand{\\vz}{\\boldsymbol{z}}',
+  '\\newcommand{\\vh}{\\boldsymbol{h}}',
+  '\\newcommand{\\vs}{\\boldsymbol{s}}',
+  '\\newcommand{\\vr}{\\boldsymbol{r}}',
+  '\\newcommand{\\vv}{\\boldsymbol{v}}',
+  '\\newcommand{\\vLambda}{\\boldsymbol{\\Lambda}}',
+  '\\newcommand{\\vlambda}{\\boldsymbol{\\lambda}}',
+].join('');
 
-mj.config({
-  displayErrors: false,
-  undefinedCharError: true,
-  MathJax: { 
-    extensions: ["tex2jax.js", "TeX/AMSmath.js", "TeX/AMSsymbols.js"],
-    jax: ["input/TeX","output/HTML-CSS"],
-    tex2jax: {
-      inlineMath: inlineMath,
-      displayMath: displayMath,
-    },
-    TeX: {
-      Macros: {
-        dd: "\\mathrm{d}",
-        vM: "\\boldsymbol{M}",
-        vK: "\\boldsymbol{K}",
-        vD: "\\boldsymbol{D}",
-        vW: "\\boldsymbol{W}",
-        vV: "\\boldsymbol{V}",
-        vJ: "\\boldsymbol{J}",
-        vF: "\\boldsymbol{F}",
-        vq: "\\boldsymbol{q}",
-        vu: "\\boldsymbol{u}",
-        vx: "\\boldsymbol{x}",
-        vg: "\\boldsymbol{g}",
-        vz: "\\boldsymbol{z}",
-        vh: "\\boldsymbol{h}",
-        vs: "\\boldsymbol{s}",
-        vr: "\\boldsymbol{r}",
-        vv: "\\boldsymbol{v}",
-        vLambda: "\\boldsymbol{\\Lambda}",
-        vlambda: "\\boldsymbol{\\lambda}",
-      },
-    },
-  }
+var adaptor=liteAdaptor();
+RegisterHTMLHandler(adaptor);
+var tex=new TeX({packages: ['base', 'ams', 'newcommand', 'boldsymbol']});
+var html=mathjax.document('', {
+  InputJax: tex,
+  OutputJax: new SVG(),
 });
-
-// init mathjax
-mj.start();
-
-// global mathjax state (used as a cache to improve performance)
-var mjState={};
 
 // loop over all arguments
 for(var i in process.argv) {
@@ -96,18 +94,18 @@ function processFile(path) {
 
   // read file content
   var data=fs.readFileSync(path, 'utf8');
-  // check all inline math deliminiter
+  // check all inline math delimiters
   for(var i in inlineMath)
-    checkEqn(path, data, inlineMath[i][0], inlineMath[i][1]);
-  // check all display math deliminiter
+    checkEqn(path, data, inlineMath[i][0], inlineMath[i][1], false);
+  // check all display math delimiters
   for(var i in displayMath)
-    checkEqn(path, data, displayMath[i][0], displayMath[i][1]);
+    checkEqn(path, data, displayMath[i][0], displayMath[i][1], true);
 }
 
-// check math given the the deliminiter
-function checkEqn(filename, data, startTag, endTag) {
+// check math given the delimiters
+function checkEqn(filename, data, startTag, endTag, display) {
   var s;
-  // loop over all geliminiters
+  // loop over all delimiters
   while((s=data.indexOf(startTag))>=0) {
     data=data.substr(s+startTag.length);
     var e=data.indexOf(endTag);
@@ -116,7 +114,7 @@ function checkEqn(filename, data, startTag, endTag) {
       process.exitCode=1;
       return;
     }
-    // get the equation between the deliminters
+    // get the equation between the delimiters
     var eqnStr=data.substr(0, e);
     // predefined entities
     eqnStr=eqnStr.replace(/&quot;/g, '"');
@@ -124,27 +122,22 @@ function checkEqn(filename, data, startTag, endTag) {
     eqnStr=eqnStr.replace(/&apos;/g, "'");
     eqnStr=eqnStr.replace(/&lt;/g  , '<');
     eqnStr=eqnStr.replace(/&gt;/g  , '>');
-    // numeric character reference 
+    // numeric character reference
     // MISSING: replace &#nnn; with String.fromCodePoint(parseInt(nnn))
     // MISSING: replace &#xhhh; with String.fromCodePoint(parseInt("0x"+hex))
 
     // process the rest of the file content
     data=data.substr(e+endTag.length);
 
-    // process the equation with mathjax
-    mj.typeset({
-      math: eqnStr,
-      format: "TeX",
-      state: mjState,
-    }, function(formula, data) {
-      if(data.errors) {
-        // on errors print the mathjax error message
-        for(var i in data.errors) {
-          process.exitCode=1;
-          console.log(filename+": "+formula+": "+data.errors[i]);
-        }
-        mjState=data.state;
+    // process the equation with MathJax and report TeX errors
+    var output=adaptor.outerHTML(html.convert(macroDefinitions+eqnStr, {display: display}));
+    var errors=output.match(/data-mjx-error="([^"]*)"/g);
+    if(errors) {
+      for(var i in errors) {
+        process.exitCode=1;
+        var error=errors[i].slice('data-mjx-error="'.length, -1);
+        console.log(filename+": "+eqnStr+": "+error);
       }
-    }.bind(null, eqnStr));
+    }
   }
 }
