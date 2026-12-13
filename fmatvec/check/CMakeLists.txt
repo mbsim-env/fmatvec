@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 
+################################################################################
+# Define how the test executables are launched
+################################################################################
 set(EXEC_LAUNCHER_ARGS "")
 if( WIN32 )
   find_program(DIFF NAMES diff fc)
@@ -15,7 +18,13 @@ else()
   if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     find_program(EXEC_LAUNCHER NAMES valgrind)
     if(EXEC_LAUNCHER)
-      set(EXEC_LAUNCHER_ARGS --gen-suppressions=all --suppressions=${CMAKE_CURRENT_SOURCE_DIR}/valgrindtestast.supp --error-exitcode=200 --num-callers=150 --leak-check=full --show-reachable=yes)
+      set(EXEC_LAUNCHER_ARGS
+          --gen-suppressions=all
+          --suppressions=${CMAKE_CURRENT_SOURCE_DIR}/valgrindtestast.supp
+          --error-exitcode=200
+          --num-callers=150
+          --leak-check=full
+          --show-reachable=yes)
     else()
       set(EXEC_LAUNCHER "")
     endif()
@@ -24,11 +33,12 @@ else()
   endif()
 endif()
 
+if(BUILD_TESTING)
+
 ################################################################################
 # generate test executables
 ################################################################################
 add_executable(testfunction
-               EXCLUDE_FROM_ALL
                "testfunction.cc"
                )
 
@@ -41,11 +51,9 @@ target_include_directories(testfunction
 target_link_libraries(testfunction fmatvec)
 
 add_executable(testast
-               EXCLUDE_FROM_ALL
                "testast.cc"
                )
 add_executable(testast_performance
-               EXCLUDE_FROM_ALL
                "testast_performance.cc"
                )
 
@@ -64,12 +72,10 @@ target_link_libraries(testast fmatvec)
 target_link_libraries(testast_performance fmatvec)
 
 add_executable(testsymfunction
-               EXCLUDE_FROM_ALL
                "testsymfunction.cc"
                )
 
 add_executable(testsymfunction_performance
-               EXCLUDE_FROM_ALL
                "testsymfunction_performance.cc"
                )
 
@@ -88,61 +94,63 @@ target_include_directories(testsymfunction_performance
 target_link_libraries(testsymfunction fmatvec)
 target_link_libraries(testsymfunction_performance fmatvec)
 
-if( WIN32 AND NOT CMAKE_CROSSCOMPILING)
-  set(PATHSEP ";")
-else()
-  set(PATHSEP ":")
-endif()
-
 ################################################################################
-# define tests, each taking steps run and diff as individual parts
+# define the tests, which are run by ctest
 ################################################################################
-add_custom_target(testsymfunction_run
-  COMMAND ${CMAKE_COMMAND} -E env "PATH=$ENV{PATH}${PATHSEP}$<$<BOOL:${WIN32}>:$<TARGET_FILE_DIR:fmatvec>>" ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS} $<TARGET_FILE_DIR:testsymfunction>/$<TARGET_FILE_NAME:testsymfunction>  > testsymfunction.out # add_custom_command can take target names and expands to regular platform-specific paths/executable names
-    DEPENDS testsymfunction
-    COMMENT "Run testsymfunction"
-)
-file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/testsymfunction.ref" testsymfunction_ref) # fc.exe cannot handle forward slashs in first argument
-add_custom_target(testsymfunction_diff
-    COMMAND ${DIFF} ${testsymfunction_ref} testsymfunction.out
-    DEPENDS testsymfunction_run
-    COMMENT "Diff results of testsymfunction"
-)
-add_dependencies(testsymfunction_diff testsymfunction_run)
+# Add one ctest test. Tests writing a reference output are run through
+# runTest.cmake, which redirects the output and diffs it against the
+# reference file.
+#
+# Usage: fmatvec_add_test(<test-name> <target> [REFERENCE <ref-file>] [ENVIRONMENT <var=value>...])
+function(fmatvec_add_test testName testTarget)
+  cmake_parse_arguments(ARG "" "REFERENCE" "ENVIRONMENT" ${ARGN})
 
-add_custom_target(testsymfunction_performance_run
-  COMMAND ${CMAKE_COMMAND} -E env "PATH=$ENV{PATH}${PATHSEP}$<$<BOOL:${WIN32}>:$<TARGET_FILE_DIR:fmatvec>>" ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS} $<TARGET_FILE_DIR:testsymfunction_performance>/$<TARGET_FILE_NAME:testsymfunction_performance> # add_custom_command can take target names and expands to regular platform-specific paths/executable names
-    DEPENDS testsymfunction_performance
-    COMMENT "Run testsymfunction_performance"
-)
+  # Environment and launcher (valgrind/wine) form a common command prefix.
+  set(command)
+  if(ARG_ENVIRONMENT)
+    list(APPEND command ${CMAKE_COMMAND} -E env ${ARG_ENVIRONMENT})
+  endif()
+  if(EXEC_LAUNCHER)
+    list(APPEND command ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS})
+  endif()
+  list(APPEND command $<TARGET_FILE:${testTarget}>)
 
-add_custom_target(testast_run
-  COMMAND ${CMAKE_COMMAND} -E env "PATH=$ENV{PATH}${PATHSEP}$<$<BOOL:${WIN32}>:$<TARGET_FILE_DIR:fmatvec>>" FMATVEC_DEBUG_SYMBOLICEXPRESSION_UUID=1 ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS} $<TARGET_FILE_DIR:testast>/$<TARGET_FILE_NAME:testast> > testast.out # add_custom_command can take target names and expands to regular platform-specific paths/executable names
-    DEPENDS testast
-    COMMENT "Run testast"
-)
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/testast.ref" testast_ref) # fc.exe cannot handle forward slashs in first argument
-  add_custom_target(testast_diff
-      COMMAND ${DIFF} ${testast_ref}  testast.out
-      COMMENT "Diff results of testast"
-  )
-  add_dependencies(testast_diff testast_run)
+  # On Windows the library directory must be added to PATH at runtime. This
+  # cannot be part of the command passed with -DCOMMAND, since the PATH
+  # separator ';' would be interpreted as CMake list separator, so it is
+  # passed separately and evaluated in runTest.cmake.
+  set(pathArgument)
+  if(WIN32)
+    set(pathArgument "-DADD_TO_PATH=$<TARGET_FILE_DIR:fmatvec>")
+  endif()
+
+  if(ARG_REFERENCE)
+    add_test(NAME ${testName}
+             COMMAND ${CMAKE_COMMAND}
+                     "-DCOMMAND=${command}"
+                     ${pathArgument}
+                     "-DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/${testName}.out"
+                     "-DREFERENCE_FILE=${ARG_REFERENCE}"
+                     "-DDIFF_PROGRAM=${DIFF}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/runTest.cmake")
+  else()
+    add_test(NAME ${testName}
+             COMMAND ${CMAKE_COMMAND}
+                     "-DCOMMAND=${command}"
+                     ${pathArgument}
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/runTest.cmake")
+  endif()
+endfunction()
+
+fmatvec_add_test(testsymfunction testsymfunction
+    REFERENCE "${CMAKE_CURRENT_SOURCE_DIR}/testsymfunction.ref")
+fmatvec_add_test(testsymfunction_performance testsymfunction_performance)
+
+fmatvec_add_test(testast testast
+    ENVIRONMENT "FMATVEC_DEBUG_SYMBOLICEXPRESSION_UUID=1"
+    REFERENCE "$<IF:$<CONFIG:Debug>,${CMAKE_CURRENT_SOURCE_DIR}/testast.ref,>")
+fmatvec_add_test(testast_performance testast_performance)
+
+fmatvec_add_test(testfunction testfunction)
+
 endif()
-add_custom_target(testast_performance_run
-  COMMAND ${CMAKE_COMMAND} -E env "PATH=$ENV{PATH}${PATHSEP}$<$<BOOL:${WIN32}>:$<TARGET_FILE_DIR:fmatvec>>" ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS} $<TARGET_FILE_DIR:testast_performance>/$<TARGET_FILE_NAME:testast_performance>
-    DEPENDS testast_performance
-    COMMENT "Run testast_performance"
-)
-
-add_custom_target(testfunction_run
-  COMMAND ${CMAKE_COMMAND} -E env "PATH=$ENV{PATH}${PATHSEP}$<$<BOOL:${WIN32}>:$<TARGET_FILE_DIR:fmatvec>>" ${EXEC_LAUNCHER} ${EXEC_LAUNCHER_ARGS} $<TARGET_FILE_DIR:testfunction>/$<TARGET_FILE_NAME:testfunction> # add_custom_command can take target names and expands to regular platform-specific paths/executable names
-    COMMENT "Run testfunction"
-    DEPENDS testfunction
-)
-
-add_custom_target(check
-    DEPENDS testfunction_run testsymfunction_diff testast_performance_run $<IF:$<CONFIG:Debug>,testast_diff,testast_run>
-    COMMENT "Run test binaries"
-)
-

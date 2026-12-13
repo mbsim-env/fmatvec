@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.10)
 
 project(fmatvec VERSION 0.0.0)
 
+# enable testing with ctest (defines the BUILD_TESTING option, default ON)
+include(CTest)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 if(MSVC)
