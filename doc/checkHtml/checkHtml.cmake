@@ -1,0 +1,45 @@
+# Wrapper which validates HTML files with the nu-html validator.
+#
+# Usage: cmake -P checkHtml.cmake <file>...
+#
+# This is the portable replacement for the former checkHtml.sh shell script;
+# it works on Linux and Windows. If java or the nu-html validator is not
+# available the check is skipped with a warning and the command still
+# succeeds, like before.
+
+# Collect the arguments which follow "-P <this-file>".
+set(arguments)
+math(EXPR index 3)
+while(index LESS CMAKE_ARGC)
+  list(APPEND arguments "${CMAKE_ARGV${index}}")
+  math(EXPR index "${index} + 1")
+endwhile()
+
+find_program(JAVA NAMES java java.exe)
+if(NOT JAVA)
+  message("Warning: Skipping HTML validation check. 'java' program not found.")
+  return()
+endif()
+
+execute_process(
+  COMMAND "${JAVA}" nu.validator.client.SimpleCommandLineValidator --version
+  OUTPUT_QUIET
+  ERROR_QUIET
+  RESULT_VARIABLE result)
+if(NOT result STREQUAL "0")
+  message("Warning: Skipping HTML validation check. nu-html validator jar-file not found in CLASSPATH.")
+  return()
+endif()
+
+message("HTML validation using nu-html validator of files:")
+foreach(file IN LISTS arguments)
+  message("${file}")
+endforeach()
+
+execute_process(
+  COMMAND "${JAVA}" nu.validator.client.SimpleCommandLineValidator
+          --no-langdetect --skip-non-html ${arguments}
+  RESULT_VARIABLE result)
+if(NOT result STREQUAL "0")
+  message(FATAL_ERROR "HTML validation failed (${result}).")
+endif()
