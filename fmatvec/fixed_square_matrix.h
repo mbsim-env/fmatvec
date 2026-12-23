@@ -23,6 +23,7 @@
 #define fixed_square_matrix_h
 
 #include "fixed_general_matrix.h"
+#include <initializer_list>
 
 namespace fmatvec {
 
@@ -128,6 +129,15 @@ namespace fmatvec {
        * \param m The std::vector<std::vector<AT>> the matrix will be initialized with.
        * */
       explicit SquareMatrix(const std::vector<std::vector<AT>> &m);
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a matrix with an initializer_list<std::initializer_list<AT>> object.
+       * \param il The initializer list the matrix will be initialized with.
+       * */
+      SquareMatrix(std::initializer_list<std::initializer_list<AT>> il) : Matrix<General,Fixed<M>,Fixed<M>,AT>(il) { }
+#endif
 
       inline const SquareMatrix<Fixed<M>,AT> T() const;
   };

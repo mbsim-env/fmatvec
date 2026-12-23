@@ -24,6 +24,7 @@
 
 #include "fixed_general_matrix.h"
 #include <vector>
+#include <initializer_list>
 #include <cstring>
 #include <stdexcept>
 
@@ -103,6 +104,17 @@ namespace fmatvec {
        * */
       Vector(const char *str) : Matrix<General,Fixed<M>,Fixed<1>,AT>(str) {
       }
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a vector from an initializer list.
+       * \param il The initializer list the vector will be initialized with.
+       * */
+      Vector(std::initializer_list<AT> il) : Matrix<General,Fixed<M>,Fixed<1>,AT>(NONINIT) {
+        initVectorFromInitializerList(*this, il, M);
+      }
+#endif
 
       /*! \brief Assignment operator
        *

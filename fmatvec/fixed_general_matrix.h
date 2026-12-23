@@ -25,6 +25,7 @@
 #include "types.h"
 #include "range.h"
 #include <vector>
+#include <initializer_list>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -311,6 +312,17 @@ namespace fmatvec {
        * \param m The std::vector<std::vector<AT>> the matrix will be initialized with.
        * */
       explicit Matrix(const std::vector<std::vector<AT>> &m);
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a matrix with an initializer_list<std::initializer_list<AT>> object.
+       * \param il The initializer list the matrix will be initialized with.
+       * */
+      Matrix(std::initializer_list<std::initializer_list<AT>> il) {
+        initMatrixFromInitializerList(*this, il, M, N);
+      }
+#endif
 
 //      /*! \brief Cast to AT.
 //       *
@@ -621,6 +633,15 @@ namespace fmatvec {
       explicit Matrix(const Matrix<Type,Row,Col,AT> &A) : Matrix<General,Fixed<M>,Fixed<M>,AT>(A) { }
 
       explicit Matrix(const std::vector<std::vector<AT>> &m) : Matrix<General,Fixed<M>,Fixed<M>,AT>(m) { }
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a matrix with an initializer_list<std::initializer_list<AT>> object.
+       * \param il The initializer list the matrix will be initialized with.
+       * */
+      Matrix(std::initializer_list<std::initializer_list<AT>> il) : Matrix<General,Fixed<M>,Fixed<M>,AT>(il) { }
+#endif
 
       inline const Matrix<Rotation,Fixed<M>,Fixed<M>,AT> T() const;
 

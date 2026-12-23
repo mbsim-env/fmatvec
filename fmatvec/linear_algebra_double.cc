@@ -341,11 +341,11 @@ namespace fmatvec {
 
     assert(A.rows() == b.size());
 
-    Vector<Ref, double> bmax { std::max(A.rows(), A.cols()) };
+    Vector<Ref, double> bmax(std::max(A.rows(), A.cols()));
     bmax.set(RangeV(0,b.size()-1), b);
 
     if (b.size() == 0)
-      return Vector<Ref, double>{ A.cols() };
+      return Vector<Ref, double>(A.cols());
 
     Matrix<General, Ref, Ref, double> Acopy = A;
 

@@ -23,8 +23,11 @@
 #define types_h
 
 #include <complex>
+#include <cmath>
+#include <initializer_list>
 #include <string>
 #include <stdexcept>
+#include <type_traits>
 #include <boost/current_function.hpp>
 
 #ifdef _MSC_VER
@@ -251,6 +254,65 @@ namespace fmatvec {
       throw std::runtime_error(std::string(file)+":"+std::to_string(line)+": "+
             std::string(func)+": Assertion `"+std::string(exprStr)+"' failed.");
   }
+
+#ifndef SWIG
+  template<class AT>
+  inline int initListRows(const std::initializer_list<std::initializer_list<AT>> &il) {
+    return static_cast<int>(il.size());
+  }
+
+  template<class AT>
+  inline int initListCols(const std::initializer_list<std::initializer_list<AT>> &il) {
+    return il.size()>0 ? static_cast<int>(il.begin()->size()) : 0;
+  }
+
+  template<class Vec, class AT>
+  inline void initVectorFromInitializerList(Vec &x, std::initializer_list<AT> il, int fixedSize=-1) {
+    if(fixedSize>=0)
+      FMATVEC_ASSERT(static_cast<int>(il.size())==fixedSize, AT);
+    int i=0;
+    for(const AT &a : il)
+      x.e(i++)=a;
+  }
+
+  template<class Mat, class AT>
+  inline void initMatrixFromInitializerList(Mat &A, std::initializer_list<std::initializer_list<AT>> il, int fixedRows=-1, int fixedCols=-1) {
+    if(fixedRows>=0)
+      FMATVEC_ASSERT(static_cast<int>(il.size())==fixedRows, AT);
+    if(fixedCols>=0) {
+      FMATVEC_ASSERT((il.size()==0?0:static_cast<int>(il.begin()->size()))==fixedCols, AT);
+      for(const auto &row : il)
+        FMATVEC_ASSERT(static_cast<int>(row.size())==fixedCols, AT);
+    } else {
+      for(const auto &row : il)
+        if(static_cast<int>(row.size())!=A.cols())
+          throw std::runtime_error("The rows of the input have different length.");
+    }
+
+    if constexpr(std::is_same_v<typename Mat::shape_type, Symmetric>) {
+      auto rows_ = il.begin();
+      int r=0;
+      for(const auto &row : il) {
+        for(int c=r; c<A.cols(); c++) {
+          using std::abs;
+          AT val = row.begin()[c];
+          A.ej(r,c)=val;
+          if(c>r && abs(val-rows_[c].begin()[r])>abs(val*1e-13+1e-13))
+            throw std::runtime_error("The input is not symmetric.");
+        }
+        r++;
+      }
+    } else {
+      int r=0;
+      for(const auto &row : il) {
+        int c=0;
+        for(const AT &val : row)
+          A.e(r,c++)=val;
+        r++;
+      }
+    }
+  }
+#endif
 
   // tag dispatching
   struct Transpose {};

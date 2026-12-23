@@ -24,6 +24,7 @@
 
 #include "var_general_matrix.h"
 #include <vector>
+#include <initializer_list>
 #include <cstring>
 
 namespace fmatvec {
@@ -129,6 +130,17 @@ namespace fmatvec {
        * */
       RowVector(const char *str) : Matrix<General,Fixed<1>,Var,AT>(str) {
       }
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a rowvector from an initializer list.
+       * \param il The initializer list the rowvector will be initialized with.
+       * */
+      RowVector(std::initializer_list<AT> il) : Matrix<General,Fixed<1>,Var,AT>(static_cast<int>(il.size()),NONINIT) {
+        initVectorFromInitializerList(*this, il);
+      }
+#endif
 
       RowVector<Var,AT>& resize(int n, Noinit) {
         Matrix<General,Fixed<1>,Var,AT>::resize(n,Noinit());

@@ -24,6 +24,7 @@
 
 #include "types.h"
 #include <vector>
+#include <initializer_list>
 
 namespace fmatvec {
 
@@ -265,6 +266,17 @@ namespace fmatvec {
        * \param m The std::vector<std::vector<AT>> the matrix will be initialized with.
        * */
       explicit inline Matrix(const std::vector<std::vector<AT>> &m);
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a matrix with an initializer_list<std::initializer_list<AT>> object.
+       * \param il The initializer list the matrix will be initialized with.
+       * */
+      Matrix(std::initializer_list<std::initializer_list<AT>> il) {
+        initMatrixFromInitializerList(*this, il, M, M);
+      }
+#endif
 
 //      /*! \brief Cast to AT.
 //       *

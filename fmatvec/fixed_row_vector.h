@@ -23,6 +23,7 @@
 #define fixed_row_vector_h
 
 #include "fixed_general_matrix.h"
+#include <initializer_list>
 #include <stdexcept>
 
 namespace fmatvec {
@@ -103,6 +104,17 @@ namespace fmatvec {
        * */
       RowVector(const char *str) : Matrix<General,Fixed<1>,Fixed<N>,AT>(str) {
       }
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a rowvector from an initializer list.
+       * \param il The initializer list the rowvector will be initialized with.
+       * */
+      RowVector(std::initializer_list<AT> il) : Matrix<General,Fixed<1>,Fixed<N>,AT>(NONINIT) {
+        initVectorFromInitializerList(*this, il, N);
+      }
+#endif
 
       /*! \brief Assignment operator
        *

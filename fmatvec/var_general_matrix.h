@@ -25,6 +25,7 @@
 #include "types.h"
 #include "range.h"
 #include "indices.h"
+#include <initializer_list>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -371,6 +372,17 @@ namespace fmatvec {
        * \param m The std::vector<std::vector<AT>> the matrix will be initialized with.
        * */
       explicit inline Matrix(const std::vector<std::vector<AT>> &m);
+
+#ifndef SWIG
+      /*! \brief Initializer list Constructor.
+       *
+       * Constructs and initializes a matrix with an initializer_list<std::initializer_list<AT>> object.
+       * \param il The initializer list the matrix will be initialized with.
+       * */
+      Matrix(std::initializer_list<std::initializer_list<AT>> il) : M(initListRows(il)), N(initListCols(il)), ele(new AT[M*N]) {
+        initMatrixFromInitializerList(*this, il);
+      }
+#endif
 
 //      /*! \brief Cast to AT.
 //       *
