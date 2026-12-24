@@ -122,8 +122,11 @@ namespace fmatvec {
        * \f[ A=\begin{pmatrix}3 & 2\\ 1 & 2\end{pmatrix}  \f]
        * \param str The string the matrix will be initialized with. 
        * */
-      Matrix(const std::string &strs);
-      Matrix(const char *strs);
+      Matrix(std::string_view strs);
+      // the const char* variant is explicitly deleted to avoid Matrix("[2,4;4,1]") which is slow.
+      // if really needed use Matrix("[2,4;4,1]"sv).
+      // but best (fastest) would be Matrix{{2,4},{4,1}}
+      Matrix(const char *strs) = delete;
 
       /*! \brief Assignment operator
        *
@@ -378,8 +381,12 @@ namespace fmatvec {
   };
 
   template <int M, int N, class AT> 
-    Matrix<General,Fixed<M>,Fixed<N>,AT>::Matrix(const std::string &strs) {
-      std::istringstream iss(strs);
+    Matrix<General,Fixed<M>,Fixed<N>,AT>::Matrix(std::string_view strs) {
+      #if __cplusplus >= 202302L
+        #pragma message("WARNING: with C++23 you can imporve 'std::istringstream iss{std::string(strs)};' using #include <span>")
+        #pragma message("WARNING: there are several places in fmatvec with the same std::istringstream")
+      #endif
+      std::istringstream iss{std::string(strs)};
       iss>>*this;
 
       // check end of stream
@@ -387,8 +394,6 @@ namespace fmatvec {
       if(!iss.eof())
         throw std::runtime_error("Input not fully read.");
     }
-  template <int M, int N, class AT> Matrix<General,Fixed<M>,Fixed<N>,AT>::Matrix(const char *strs) :
-    Matrix<General,Fixed<M>,Fixed<N>,AT>::Matrix(std::string(strs)) {}
 
   template <int M, int N, class AT>
     inline Matrix<General,Fixed<M>,Fixed<N>,AT>& Matrix<General,Fixed<M>,Fixed<N>,AT>::init(const AT &val) {

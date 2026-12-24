@@ -142,8 +142,11 @@ namespace fmatvec {
        * \f[ A=\begin{pmatrix}3 & 2\\ 1 & 2\end{pmatrix}  \f]
        * \param str The string the matrix will be initialized with. 
        * */
-      Matrix(const std::string &strs);
-      Matrix(const char *strs);
+      Matrix(std::string_view strs);
+      // the const char* variant is explicitly deleted to avoid Matrix("[2,4;4,1]") which is slow.
+      // if really needed use Matrix("[2,4;4,1]"sv).
+      // but best (fastest) would be Matrix{{2,4},{4,1}}
+      Matrix(const char *strs) = delete;
 
       using iterator = AT *;
       using const_iterator = const AT *;
@@ -448,8 +451,8 @@ namespace fmatvec {
   };
 
   template <int M, class AT> 
-    Matrix<General,Fixed<M>,Var,AT>::Matrix(const std::string &strs) :  ele(nullptr) {
-      std::istringstream iss(strs);
+    Matrix<General,Fixed<M>,Var,AT>::Matrix(std::string_view strs) :  ele(nullptr) {
+      std::istringstream iss{std::string(strs)};
       iss>>*this;
 
       // check end of stream
@@ -457,8 +460,6 @@ namespace fmatvec {
       if(!iss.eof())
         throw std::runtime_error("Input not fully read.");
     }
-  template <int M, class AT> Matrix<General,Fixed<M>,Var,AT>::Matrix(const char *strs) :
-    Matrix<General,Fixed<M>,Var,AT>::Matrix(std::string(strs)) {}
 
   template <int M, class AT>
     inline Matrix<General,Fixed<M>,Var,AT>&  Matrix<General,Fixed<M>,Var,AT>::init(const AT &val) {

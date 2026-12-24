@@ -102,8 +102,12 @@ namespace fmatvec {
        * \f[ x=\begin{pmatrix}3 1 2\end{pmatrix}  \f]
        * \param str The string the vector will be initialized with. 
        * */
-      RowVector(const char *str) : Matrix<General,Fixed<1>,Fixed<N>,AT>(str) {
+      RowVector(std::string_view str) : Matrix<General,Fixed<1>,Fixed<N>,AT>(str) {
       }
+      // the const char* variant is explicitly deleted to avoid RowVector("[2;1]") which is slow.
+      // if really needed use RowVector("[2;1]"sv).
+      // but best (fastest) would be RowVector{2,1}
+      RowVector(const char* str) = delete;
 
 #ifndef SWIG
       /*! \brief Initializer list Constructor.

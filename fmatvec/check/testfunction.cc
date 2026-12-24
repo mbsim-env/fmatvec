@@ -181,7 +181,7 @@ int main() {
 
 
   // create the example function object (rotation)
-  Function<RotMat3(VecV, double)> *R=new KinematicRotAboutAxis(Vec3("[1;0;0]"));
+  Function<RotMat3(VecV, double)> *R=new KinematicRotAboutAxis(Vec3("[1;0;0]"sv));
 
   // return some values (required for MBSim)
 

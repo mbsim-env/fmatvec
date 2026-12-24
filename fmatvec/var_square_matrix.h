@@ -96,7 +96,11 @@ namespace fmatvec {
 	FMATVEC_ASSERT(A.rows() == A.cols(), AT); 
       }
 
-      SquareMatrix(const char *str) : Matrix<General,Var,Var,AT>(str) { }
+      SquareMatrix(std::string_view str) : Matrix<General,Var,Var,AT>(str) { }
+      // the const char* variant is explicitly deleted to avoid Matrix("[2,4;4,1]") which is slow.
+      // if really needed use Matrix("[2,4;4,1]"sv).
+      // but best (fastest) would be Matrix{{2,4},{4,1}}
+      SquareMatrix(const char *str) = delete;
 
       SquareMatrix<Var,AT>& resize(int m, Noinit) {
         Matrix<General,Var,Var,AT>::resize(m,m,Noinit());

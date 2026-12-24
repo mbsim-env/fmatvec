@@ -101,7 +101,11 @@ namespace fmatvec {
        * */
       explicit SquareMatrix(int m, AT* ele) : Matrix<General,Ref,Ref,AT>(m,m,ele) { }
 
-      SquareMatrix(const char *str) : Matrix<General,Ref,Ref,AT>(str) { }
+      SquareMatrix(std::string_view str) : Matrix<General,Ref,Ref,AT>(str) { }
+      // the const char* variant is explicitly deleted to avoid Matrix("[2,4;4,1]") which is slow.
+      // if really needed use Matrix("[2,4;4,1]"sv).
+      // but best (fastest) would be Matrix{{2,4},{4,1}}
+      SquareMatrix(const char*str) = delete;
 
       SquareMatrix<Ref,AT>& resize(int m, Noinit) {
         Matrix<General,Ref,Ref,AT>::resize(m,m,Noinit());

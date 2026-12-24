@@ -75,7 +75,11 @@ namespace fmatvec {
       template<class Type, class Row, class Col>
       explicit SquareMatrix(const Matrix<Type,Row,Col,AT>&  A) : Matrix<General,Fixed<M>,Fixed<M>,AT>(A) { }
 
-      SquareMatrix(const char *str) : Matrix<General,Fixed<M>,Fixed<M>,AT>(str) { }
+      SquareMatrix(std::string_view str) : Matrix<General,Fixed<M>,Fixed<M>,AT>(str) { }
+      // the const char* variant is explicitly deleted to avoid Matrix("[2,4;4,1]") which is slow.
+      // if really needed use Matrix("[2,4;4,1]"sv).
+      // but best (fastest) would be Matrix{{2,4},{4,1}}
+      SquareMatrix(const char*str) = delete;
 
       /*! \brief Assignment operator
        *
